@@ -1,0 +1,42 @@
+# Runs on GitHub's servers for every pull request into main (before merging) and every
+# push to main: a fresh Linux machine clones the repo, installs exactly what uv.lock pins
+# (CPU torch; the tests are CPU-only), then lints and runs the fast test suite. The
+# machine is deleted afterwards. Pushes to other branches do not trigger it.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A newer push to main cancels a still-running older check.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # --locked fails if uv.lock is out of date with pyproject.toml.
+      # CPU torch instead of the default CUDA group: ~200 MB instead of several GB.
+      - name: Install dependencies from uv.lock
+        run: uv sync --locked --no-default-groups --group dev --group cpu
+
+      - name: Lint
+        run: uv run --no-sync ruff check .
+
+      - name: Check formatting
+        run: uv run --no-sync ruff format --check .
+
+      - name: Fast tests
+        run: uv run --no-sync pytest -q
