@@ -1,0 +1,37 @@
+# Runs on every `git commit` (staged files only). Setup once per clone:
+#   uv run pre-commit install
+# Run on the whole repo:   uv run pre-commit run --all-files
+# Skip once (emergencies): git commit --no-verify
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      # Refuse checkpoints, datasets and other large binaries in git history.
+      - id: check-added-large-files
+        args: ["--maxkb=1000"]
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  # Local hooks run the tools pinned in uv.lock, so pre-commit and `uv run ruff`
+  # always agree on the ruff version.
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (uv.lock version)
+        entry: uv run --no-sync ruff check --fix
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format (uv.lock version)
+        entry: uv run --no-sync ruff format
+        language: system
+        types_or: [python, pyi]
+      - id: uv-lock-check
+        name: uv.lock matches pyproject.toml
+        entry: uv lock --check
+        language: system
+        files: ^(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
